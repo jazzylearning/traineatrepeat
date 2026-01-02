@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Train Eat Repeat - Meal Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .meal-card { transition: all 0.3s ease; }
+        .meal-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .activity-btn.active { transform: scale(1.05); }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body class="bg-base-200 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-primary mb-2" data-i18n="title">Train Eat Repeat - Meal Planner</h1>
+            <p class="text-lg opacity-70" data-i18n="subtitle">Plan your meals based on your daily activity</p>
+            
+            <!-- Language Selector -->
+            <div class="flex justify-center gap-2 mt-4 no-print">
+                <button onclick="setLanguage('en')" class="btn btn-sm btn-outline" id="lang-en">🇬🇧 English</button>
+                <button onclick="setLanguage('de')" class="btn btn-sm btn-outline" id="lang-de">🇩🇪 Deutsch</button>
+                <button onclick="setLanguage('fr')" class="btn btn-sm btn-outline" id="lang-fr">🇫🇷 Français</button>
+                <button onclick="setLanguage('it')" class="btn btn-sm btn-outline" id="lang-it">🇮🇹 Italiano</button>
+            </div>
+        </header>
+
+        <!-- Body Weight Input -->
+        <div class="card bg-base-100 shadow-xl mb-6 no-print">
+            <div class="card-body">
+                <h2 class="card-title" data-i18n="personalInfo">Personal Information</h2>
+                <div class="form-control w-full max-w-xs">
+                    <label class="label">
+                        <span class="label-text" data-i18n="bodyWeight">Body Weight (kg)</span>
+                    </label>
+                    <input type="number" id="bodyWeight" value="70" min="40" max="150" 
+                           class="input input-bordered w-full max-w-xs" onchange="updateMeals()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Activity Level Selection -->
+        <div class="card bg-base-100 shadow-xl mb-6 no-print">
+            <div class="card-body">
+                <h2 class="card-title" data-i18n="selectActivity">Select Your Activity Level for Today</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+                    
+                    <button onclick="selectActivity('rest')" id="btn-rest" 
+                            class="activity-btn btn btn-lg btn-outline btn-success h-auto py-4 flex-col">
+                        <span class="text-3xl mb-2">🧘</span>
+                        <span class="font-bold" data-i18n="restDay">Rest Day</span>
+                        <span class="text-xs opacity-70" data-i18n="restDesc">0-1 hour activity</span>
+                    </button>
+                    
+                    <button onclick="selectActivity('easy')" id="btn-easy" 
+                            class="activity-btn btn btn-lg btn-outline btn-info h-auto py-4 flex-col">
+                        <span class="text-3xl mb-2">🚶</span>
+                        <span class="font-bold" data-i18n="easyDay">Easy Training</span>
+                        <span class="text-xs opacity-70" data-i18n="easyDesc">1-2 hours</span>
+                    </button>
+                    
+                    <button onclick="selectActivity('double')" id="btn-double" 
+                            class="activity-btn btn btn-lg btn-outline btn-warning h-auto py-4 flex-col">
+                        <span class="text-3xl mb-2">🏃</span>
+                        <span class="font-bold" data-i18n="doubleDay">Double Training</span>
+                        <span class="text-xs opacity-70" data-i18n="doubleDesc">~3 hours total</span>
+                    </button>
+                    
+                    <button onclick="selectActivity('extensive')" id="btn-extensive" 
+                            class="activity-btn btn btn-lg btn-outline btn-error h-auto py-4 flex-col">
+                        <span class="text-3xl mb-2">🚴</span>
+                        <span class="font-bold" data-i18n="extensiveDay">Long/Race Day</span>
+                        <span class="text-xs opacity-70" data-i18n="extensiveDesc">4+ hours</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nutrition Summary -->
+        <div class="card bg-gradient-to-r from-primary to-secondary text-primary-content shadow-xl mb-6" id="nutritionSummary" style="display:none;">
+            <div class="card-body">
+                <h2 class="card-title text-2xl" data-i18n="dailyTargets">Daily Nutrition Targets</h2>
+                <div class="stats stats-vertical lg:stats-horizontal bg-transparent">
+                    <div class="stat">
+                        <div class="stat-title text-primary-content opacity-70" data-i18n="carbs">Carbohydrates</div>
+                        <div class="stat-value" id="carbsTarget">-</div>
+                        <div class="stat-desc text-primary-content opacity-70" id="carbsGrams">-</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-title text-primary-content opacity-70" data-i18n="protein">Protein</div>
+                        <div class="stat-value" id="proteinTarget">-</div>
+                        <div class="stat-desc text-primary-content opacity-70" id="proteinGrams">-</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-title text-primary-content opacity-70" data-i18n="meals">Meals</div>
+                        <div class="stat-value" id="mealsCount">-</div>
+                        <div class="stat-desc text-primary-content opacity-70" id="mealsDesc">-</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Meal Plans Container -->
+        <div id="mealPlans" class="space-y-6" style="display:none;">
+            
+            <!-- Breakfast Section -->
+            <div class="card bg-base-100 shadow-xl">
+                <div class="card-body">
+                    <h2 class="card-title text-2xl">
+                        <span class="text-3xl">🌅</span>
+                        <span data-i18n="breakfast">Breakfast</span>
+                        <span class="badge badge-primary" id="breakfastPortion"></span>
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="breakfastMeals"></div>
+                </div>
+            </div>
+
+            <!-- Pre-Training Snack (conditional) -->
+            <div class="card bg-base-100 shadow-xl" id="preTrainingSection" style="display:none;">
+                <div class="card-body">
+                    <h2 class="card-title text-2xl">
+                        <span class="text-3xl">⚡</span>
+                        <span data-i18n="preTraining">Pre-Training Snack</span>
+                        <span class="badge badge-warning" id="preTrainingPortion"></span>
+                    </h2>
+                    <p class="text-sm opacity-70 mb-4" data-i18n="preTrainingTiming">1 hour before training - easily digestible</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="preTrainingMeals"></div>
+                </div>
+            </div>
+
+            <!-- Lunch Section -->
+            <div class="card bg-base-100 shadow-xl">
+                <div class="card-body">
+                    <h2 class="card-title text-2xl">
+                        <span class="text-3xl">☀️</span>
+                        <span data-i18n="lunch">Lunch</span>
+                        <span class="badge badge-secondary" id="lunchPortion"></span>
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="lunchMeals"></div>
+                </div>
+            </div>
+
+            <!-- Post-Training Recovery (conditional) -->
+            <div class="card bg-base-100 shadow-xl" id="postTrainingSection" style="display:none;">
+                <div class="card-body">
+                    <h2 class="card-title text-2xl">
+                        <span class="text-3xl">🔄</span>
+                        <span data-i18n="postTraining">Post-Training Recovery</span>
+                        <span class="badge badge-success" id="postTrainingPortion"></span>
+                    </h2>
+                    <p class="text-sm opacity-70 mb-4" data-i18n="postTrainingTiming">Within 45 minutes after training - low fat for fast absorption</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="postTrainingMeals"></div>
+                </div>
+            </div>
+
+            <!-- Dinner Section -->
+            <div class="card bg-base-100 shadow-xl">
+                <div class="card-body">
+                    <h2 class="card-title text-2xl">
+                        <span class="text-3xl">🌙</span>
+                        <span data-i18n="dinner">Dinner</span>
+                        <span class="badge badge-accent" id="dinnerPortion"></span>
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="dinnerMeals"></div>
+                </div>
+            </div>
+
+            <!-- Snacks Section -->
+            <div class="card bg-base-100 shadow-xl" id="snacksSection">
+                <div class="card-body">
+                    <h2 class="card-title text-2xl">
+                        <span class="text-3xl">🍎</span>
+                        <span data-i18n="snacks">Snacks</span>
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="snacksMeals"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Modular Building System Info -->
+        <div class="card bg-base-100 shadow-xl mt-6" id="baukastenInfo" style="display:none;">
+            <div class="card-body">
+                <h2 class="card-title text-2xl">
+                    <span class="text-3xl">🧱</span>
+                    <span data-i18n="modularSystem">Modular Meal Building System</span>
+                </h2>
+                <p class="mb-4" data-i18n="modularDesc">Build your own meals using this combination system:</p>
+                
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra w-full">
+                        <thead>
+                            <tr>
+                                <th data-i18n="carbSources">Carb Sources</th>
+                                <th data-i18n="proteinSources">Protein Sources</th>
+                                <th data-i18n="veggieSources">Vegetables</th>
+                                <th data-i18n="sauces">Sauces/Toppings</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modularTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center mt-8 opacity-50 text-sm">
+            <p data-i18n="basedOn">Based on "Train Eat Repeat" by Dani Hofstetter, Feride Dogum & Fabian Häfeli</p>
+        </footer>
+    </div>
+
+    <script>
+    // ===========================================
+    // TRANSLATIONS
+    // ===========================================
+    const translations = {
+        en: {
+            title: "Train Eat Repeat - Meal Planner",
+            subtitle: "Plan your meals based on your daily activity",
+            personalInfo: "Personal Information",
+            bodyWeight: "Body Weight (kg)",
+            selectActivity: "Select Your Activity Level for Today",
+            restDay: "Rest Day",
+            restDesc: "0-1 hour activity",
+            easyDay: "Easy Training",
+            easyDesc: "1-2 hours",
+            doubleDay: "Double Training",
+            doubleDesc: "~3 hours total",
+            extensiveDay: "Long/Race Day",
+            extensiveDesc: "4+ hours",
+            dailyTargets: "Daily Nutrition Targets",
+            carbs: "Carbohydrates",
+            protein: "Protein",
+            meals: "Meals",
+            breakfast: "Breakfast",
+            lunch: "Lunch",
+            dinner: "Dinner",
+            snacks: "Snacks",
+            preTraining: "Pre-Training Snack",
+            preTrainingTiming: "1 hour before training - easily digestible",
+            postTraining: "Post-Training Recovery",
+            postTrainingTiming: "Within 45 minutes after training - low fat for fast absorption",
+            modularSystem: "Modular Meal Building System",
+            modularDesc: "Build your own meals using this combination system:",
+            carbSources: "Carb Sources",
+            proteinSources: "Protein Sources",
+            veggieSources: "Vegetables",
+            sauces: "Sauces/Toppings",
+            basedOn: 'Based on "Train Eat Repeat" by Dani Hofstetter, Feride Dogum & Fabian Häfeli',
+            perKg: "g/kg body weight",
+            grams: "grams total",
+            mainMeals: "main meals",
+            plusSnacks: "+ snacks",
+            kcal: "kcal",
+            carbsShort: "Carbs",
+            proteinShort: "Protein",
+            ingredients: "Ingredients",
+            instructions: "Instructions",
+            portionSize: "Portion size",
+            servings: "servings"
+        },
+        de: {
+            title: "Train Eat Repeat - Mahlzeitenplaner",
+            subtitle: "Plane deine Mahlzeiten basierend auf deiner täglichen Aktivität",
+            personalInfo: "Persönliche Informationen",
+            bodyWeight: "Körpergewicht (kg)",
+            selectActivity: "Wähle dein heutiges Aktivitätslevel",
+            restDay: "Ruhetag",
+            restDesc: "0-1 Stunde Aktivität",
+            easyDay: "Leichtes Training",
+            easyDesc: "1-2 Stunden",
+            doubleDay: "Doppeltraining",
+            doubleDesc: "~3 Stunden gesamt",
+            extensiveDay: "Langer Tag/Wettkampf",
+            extensiveDesc: "4+ Stunden",
+            dailyTargets: "Tägliche Nährstoffziele",
+            carbs: "Kohlenhydrate",
+            protein: "Protein",
+            meals: "Mahlzeiten",
+            breakfast: "Frühstück",
+            lunch: "Mittagessen",
+            dinner: "Abendessen",
+            snacks: "Snacks",
+            preTraining: "Vor-Training Snack",
+            preTrainingTiming: "1 Stunde vor dem Training - leicht verdaulich",
+            postTraining: "Nach-Training Erholung",
+            postTrainingTiming: "Innerhalb von 45 Minuten nach dem Training - fettarm für schnelle Aufnahme",
+            modularSystem: "Modulares Mahlzeiten-Baukastensystem",
+            modularDesc: "Baue deine eigenen Mahlzeiten mit diesem Kombinationssystem:",
+            carbSources: "Kohlenhydratquellen",
+            proteinSources: "Proteinquellen",
+            veggieSources: "Gemüse",
+            sauces: "Saucen/Toppings",
+            basedOn: 'Basierend auf "Train Eat Repeat" von Dani Hofstetter, Feride Dogum & Fabian Häfeli',
+            perKg: "g/kg Körpergewicht",
+            grams: "Gramm gesamt",
+            mainMeals: "Hauptmahlzeiten",
+            plusSnacks: "+ Snacks",
+            kcal: "kcal",
+            carbsShort: "KH",
+            proteinShort: "Protein",
+            ingredients: "Zutaten",
+            instructions: "Zubereitung",
+            portionSize: "Portionsgrösse",
+            servings: "Portionen"
+        },
+        fr: {
+            title: "Train Eat Repeat - Planificateur de Repas",
+            subtitle: "Planifiez vos repas en fonction de votre activité quotidienne",
+            personalInfo: "Informations Personnelles",
+            bodyWeight: "Poids corporel (kg)",
+            selectActivity: "Sélectionnez votre niveau d'activité pour aujourd'hui",
+            restDay: "Jour de Repos",
+            restDesc: "0-1 heure d'activité",
+            easyDay: "Entraînement Léger",
+            easyDesc: "1-2 heures",
+            doubleDay: "Double Entraînement",
+            doubleDesc: "~3 heures au total",
+            extensiveDay: "Journée Longue/Compétition",
+            extensiveDesc: "4+ heures",
+            dailyTargets: "Objectifs Nutritionnels Quotidiens",
+            carbs: "Glucides",
+            protein: "Protéines",
+            meals: "Repas",
+            breakfast: "Petit-déjeuner",
+            lunch: "Déjeuner",
+            dinner: "Dîner",
+            snacks: "Collations",
+            preTraining: "Collation Pré-Entraînement",
+            preTrainingTiming: "1 heure avant l'entraînement - facile à digérer",
+            postTraining: "Récupération Post-Entraînement",
+            postTrainingTiming: "Dans les 45 minutes après l'entraînement - faible en gras pour une absorption rapide",
+            modularSystem: "Système Modulaire de Composition de Repas",
+            modularDesc: "Composez vos propres repas avec ce système de combinaison:",
+            carbSources: "Sources de Glucides",
+            proteinSources: "Sources de Protéines",
+            veggieSources: "Légumes",
+            sauces: "Sauces/Garnitures",
+            basedOn: 'Basé sur "Train Eat Repeat" par Dani Hofstetter, Feride Dogum & Fabian Häfeli',
+            perKg: "g/kg de poids corporel",
+            grams: "grammes au total",
+            mainMeals: "repas principaux",
+            plusSnacks: "+ collations",
+            kcal: "kcal",
+            carbsShort: "Glucides",
+            proteinShort: "Protéines",
+            ingredients: "Ingrédients",
+            instructions: "Préparation",
+            portionSize: "Taille de portion",
+            servings: "portions"
+        },
+        it: {
+            title: "Train Eat Repeat - Pianificatore Pasti",
+            subtitle: "Pianifica i tuoi pasti in base alla tua attività giornaliera",
+            personalInfo: "Informazioni Personali",
+            bodyWeight: "Peso corporeo (kg)",
+            selectActivity: "Seleziona il tuo livello di attività per oggi",
+            restDay: "Giorno di Riposo",
+            restDesc: "0-1 ora di attività",
+            easyDay: "Allenamento Leggero",
+            easyDesc: "1-2 ore",
+            doubleDay: "Doppio Allenamento",
+            doubleDesc: "~3 ore in totale",
+            extensiveDay: "Giornata Lunga/Gara",
+            extensiveDesc: "4+ ore",
+            dailyTargets: "Obiettivi Nutrizionali Giornalieri",
+            carbs: "Carboidrati",
+            protein: "Proteine",
+            meals: "Pasti",
+            breakfast: "Colazione",
+            lunch: "Pranzo",
+            dinner: "Cena",
+            snacks: "Spuntini",
+            preTraining: "Spuntino Pre-Allenamento",
+            preTrainingTiming: "1 ora prima dell'allenamento - facile da digerire",
+            postTraining: "Recupero Post-Allenamento",
+            postTrainingTiming: "Entro 45 minuti dopo l'allenamento - basso contenuto di grassi per assorbimento rapido",
+            modularSystem: "Sistema Modulare di Composizione Pasti",
+            modularDesc: "Componi i tuoi pasti usando questo sistema di combinazione:",
+            carbSources: "Fonti di Carboidrati",
+            proteinSources: "Fonti di Proteine",
+            veggieSources: "Verdure",
+            sauces: "Salse/Condimenti",
+            basedOn: 'Basato su "Train Eat Repeat" di Dani Hofstetter, Feride Dogum & Fabian Häfeli',
+            perKg: "g/kg di peso corporeo",
+            grams: "grammi totali",
+            mainMeals: "pasti principali",
+            plusSnacks: "+ spuntini",
+            kcal: "kcal",
+            carbsShort: "Carb",
+            proteinShort: "Proteine",
+            ingredients: "Ingredienti",
+            instructions: "Preparazione",
+            portionSize: "Dimensione porzione",
+            servings: "porzioni"
+        }
+    };
+
+    // ===========================================
+    // MEAL DATABASE
+    // ===========================================
+    const meals = {
+        breakfast: [
+            {
+                name: { en: "Pancakes with Berries", de: "Pfannkuchen mit Beeren", fr: "Pancakes aux Fruits Rouges", it: "Pancake con Frutti di Bosco" },
+                kcal: 614, carbs: 79, protein: 20,
+                ingredients: {
+                    en: "150g rice flour, 30g sugar, 1 tsp baking soda, 1 egg, 200ml milk, 150g quark/yoghurt, 100g mixed berries",
+                    de: "150g Reismehl, 30g Zucker, 1 TL Backpulver, 1 Ei, 200ml Milch, 150g Quark/Joghurt, 100g gemischte Beeren",
+                    fr: "150g farine de riz, 30g sucre, 1 cc bicarbonate, 1 œuf, 200ml lait, 150g fromage blanc/yaourt, 100g fruits rouges",
+                    it: "150g farina di riso, 30g zucchero, 1 cc bicarbonato, 1 uovo, 200ml latte, 150g quark/yogurt, 100g frutti di bosco"
+                },
+                instructions: {
+                    en: "Mix dry ingredients. Add egg and milk, whisk until smooth. Cook pancakes in a non-stick pan 2-3 min per side. Top with quark and berries.",
+                    de: "Trockene Zutaten mischen. Ei und Milch hinzufügen, glatt rühren. Pfannkuchen in beschichteter Pfanne 2-3 Min. pro Seite backen. Mit Quark und Beeren servieren.",
+                    fr: "Mélanger les ingrédients secs. Ajouter l'œuf et le lait, fouetter. Cuire les pancakes 2-3 min par côté. Garnir de fromage blanc et fruits.",
+                    it: "Mescolare gli ingredienti secchi. Aggiungere uovo e latte, mescolare. Cuocere i pancake 2-3 min per lato. Completare con quark e frutti di bosco."
+                },
+                activityLevel: ["rest", "easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Avocado Toast with Smoked Fish", de: "Avocado-Toast mit Räucherfisch", fr: "Toast à l'Avocat et Poisson Fumé", it: "Toast con Avocado e Pesce Affumicato" },
+                kcal: 697, carbs: 40, protein: 38,
+                ingredients: {
+                    en: "2 slices whole grain bread (80g), 1 ripe avocado, 100g smoked trout/salmon, 50g quark, juice of ½ lime, salt, pepper",
+                    de: "2 Scheiben Vollkornbrot (80g), 1 reife Avocado, 100g Räucherforelle/Lachs, 50g Quark, Saft ½ Limette, Salz, Pfeffer",
+                    fr: "2 tranches pain complet (80g), 1 avocat mûr, 100g truite/saumon fumé, 50g fromage blanc, jus de ½ citron vert, sel, poivre",
+                    it: "2 fette pane integrale (80g), 1 avocado maturo, 100g trota/salmone affumicato, 50g quark, succo di ½ lime, sale, pepe"
+                },
+                instructions: {
+                    en: "Toast bread. Mash avocado with lime juice, quark, salt and pepper. Spread on toast. Top with flaked smoked fish.",
+                    de: "Brot toasten. Avocado mit Limettensaft, Quark, Salz und Pfeffer zerdrücken. Auf Toast verteilen. Mit zerzupftem Räucherfisch belegen.",
+                    fr: "Toaster le pain. Écraser l'avocat avec le jus de citron vert, fromage blanc, sel et poivre. Tartiner sur le toast. Garnir de poisson fumé émietté.",
+                    it: "Tostare il pane. Schiacciare l'avocado con succo di lime, quark, sale e pepe. Spalmare sul toast. Completare con pesce affumicato a pezzi."
+                },
+                activityLevel: ["rest", "easy", "double"]
+            },
+            {
+                name: { en: "Shakshuka with Eggs & Feta", de: "Shakshuka mit Ei & Feta", fr: "Shakshuka aux Œufs et Feta", it: "Shakshuka con Uova e Feta" },
+                kcal: 530, carbs: 55, protein: 27,
+                ingredients: {
+                    en: "1 onion, 2 bell peppers, 400g canned tomatoes, 2 eggs, 50g feta, 1 tsp cumin, 1 tsp paprika, 80g bread",
+                    de: "1 Zwiebel, 2 Paprika, 400g Dosentomaten, 2 Eier, 50g Feta, 1 TL Kreuzkümmel, 1 TL Paprika, 80g Brot",
+                    fr: "1 oignon, 2 poivrons, 400g tomates en conserve, 2 œufs, 50g feta, 1 cc cumin, 1 cc paprika, 80g pain",
+                    it: "1 cipolla, 2 peperoni, 400g pomodori in scatola, 2 uova, 50g feta, 1 cc cumino, 1 cc paprika, 80g pane"
+                },
+                instructions: {
+                    en: "Sauté onion and peppers. Add tomatoes and spices, simmer 10 min. Make 2 wells, crack eggs in. Cover and cook until set. Top with crumbled feta. Serve with bread.",
+                    de: "Zwiebel und Paprika anbraten. Tomaten und Gewürze hinzufügen, 10 Min. köcheln. 2 Mulden formen, Eier hineinschlagen. Zudecken, stocken lassen. Mit zerbröckeltem Feta bestreuen. Mit Brot servieren.",
+                    fr: "Faire revenir oignon et poivrons. Ajouter tomates et épices, mijoter 10 min. Former 2 puits, y casser les œufs. Couvrir et cuire. Parsemer de feta émiettée. Servir avec du pain.",
+                    it: "Soffriggere cipolla e peperoni. Aggiungere pomodori e spezie, cuocere 10 min. Formare 2 incavi, romperci le uova. Coprire e cuocere. Completare con feta sbriciolata. Servire con pane."
+                },
+                activityLevel: ["rest", "easy", "double"]
+            },
+            {
+                name: { en: "Spelt-Cinnamon Porridge", de: "Dinkel-Zimt Porridge", fr: "Porridge à l'Épeautre et Cannelle", it: "Porridge di Farro e Cannella" },
+                kcal: 448, carbs: 76, protein: 16,
+                ingredients: {
+                    en: "80g spelt flakes, 250ml milk, 100ml water, 1 tsp cinnamon, 1 banana, 100g yoghurt, 20g honey",
+                    de: "80g Dinkel-Flocken, 250ml Milch, 100ml Wasser, 1 TL Zimt, 1 Banane, 100g Joghurt, 20g Honig",
+                    fr: "80g flocons d'épeautre, 250ml lait, 100ml eau, 1 cc cannelle, 1 banane, 100g yaourt, 20g miel",
+                    it: "80g fiocchi di farro, 250ml latte, 100ml acqua, 1 cc cannella, 1 banana, 100g yogurt, 20g miele"
+                },
+                instructions: {
+                    en: "Bring milk and water to boil. Add spelt flakes and cinnamon, simmer 5 min stirring. Top with sliced banana, yoghurt and honey.",
+                    de: "Milch und Wasser aufkochen. Dinkel-Flocken und Zimt hinzufügen, 5 Min. unter Rühren köcheln. Mit Bananenscheiben, Joghurt und Honig servieren.",
+                    fr: "Porter lait et eau à ébullition. Ajouter flocons et cannelle, mijoter 5 min en remuant. Garnir de tranches de banane, yaourt et miel.",
+                    it: "Portare latte e acqua a ebollizione. Aggiungere fiocchi e cannella, cuocere 5 min mescolando. Completare con banana a fette, yogurt e miele."
+                },
+                activityLevel: ["rest", "easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Savory Buckwheat Porridge", de: "Pikantes Buchweizen-Porridge", fr: "Porridge de Sarrasin Salé", it: "Porridge di Grano Saraceno Salato" },
+                kcal: 597, carbs: 67, protein: 29,
+                ingredients: {
+                    en: "100g buckwheat, 1 carrot (grated), 100g spinach, 1 tsp curry, 200ml broth, 50g cream cheese, 1 egg or 50g smoked salmon",
+                    de: "100g Buchweizen, 1 Karotte (gerieben), 100g Spinat, 1 TL Curry, 200ml Brühe, 50g Frischkäse, 1 Ei oder 50g Räucherlachs",
+                    fr: "100g sarrasin, 1 carotte (râpée), 100g épinards, 1 cc curry, 200ml bouillon, 50g fromage frais, 1 œuf ou 50g saumon fumé",
+                    it: "100g grano saraceno, 1 carota (grattugiata), 100g spinaci, 1 cc curry, 200ml brodo, 50g formaggio cremoso, 1 uovo o 50g salmone affumicato"
+                },
+                instructions: {
+                    en: "Cook buckwheat in broth with curry 15 min. Stir in carrot and spinach until wilted. Top with cream cheese and fried egg or salmon.",
+                    de: "Buchweizen in Brühe mit Curry 15 Min. kochen. Karotte und Spinat einrühren bis zusammengefallen. Mit Frischkäse und Spiegelei oder Lachs servieren.",
+                    fr: "Cuire sarrasin dans bouillon avec curry 15 min. Incorporer carotte et épinards jusqu'à ce qu'ils fondent. Garnir de fromage frais et œuf au plat ou saumon.",
+                    it: "Cuocere grano saraceno in brodo con curry 15 min. Aggiungere carota e spinaci finché appassiti. Completare con formaggio cremoso e uovo fritto o salmone."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Homemade Granola Bowl", de: "Hausgemachte Granola-Schale", fr: "Bol de Granola Maison", it: "Bowl di Granola Fatta in Casa" },
+                kcal: 486, carbs: 62, protein: 18,
+                ingredients: {
+                    en: "60g homemade granola (oats, almonds, pecans, maple syrup), 200g yoghurt, 100g fresh fruit, 1 tbsp honey",
+                    de: "60g hausgemachte Granola (Haferflocken, Mandeln, Pekannüsse, Ahornsirup), 200g Joghurt, 100g frisches Obst, 1 EL Honig",
+                    fr: "60g granola maison (flocons d'avoine, amandes, noix de pécan, sirop d'érable), 200g yaourt, 100g fruits frais, 1 cs miel",
+                    it: "60g granola fatta in casa (fiocchi d'avena, mandorle, noci pecan, sciroppo d'acero), 200g yogurt, 100g frutta fresca, 1 cucchiaio miele"
+                },
+                instructions: {
+                    en: "For granola: Mix 200g oats, 50g each almonds/pecans, 60ml maple syrup, spices. Bake at 160°C for 25 min, stirring halfway. Serve 60g with yoghurt and fruit.",
+                    de: "Für Granola: 200g Haferflocken, je 50g Mandeln/Pekannüsse, 60ml Ahornsirup, Gewürze mischen. Bei 160°C 25 Min. backen, zwischendurch wenden. 60g mit Joghurt und Obst servieren.",
+                    fr: "Pour granola: Mélanger 200g flocons, 50g chaque amandes/noix de pécan, 60ml sirop d'érable, épices. Cuire à 160°C 25 min, remuer à mi-cuisson. Servir 60g avec yaourt et fruits.",
+                    it: "Per granola: Mescolare 200g fiocchi, 50g ciascuno mandorle/noci pecan, 60ml sciroppo d'acero, spezie. Cuocere a 160°C per 25 min, mescolare a metà. Servire 60g con yogurt e frutta."
+                },
+                activityLevel: ["rest", "easy", "double"]
+            }
+        ],
+        lunch: [
+            {
+                name: { en: "Orecchiette One-Pot Chicken", de: "Orecchiette One-Pot mit Huhn", fr: "Orecchiette One-Pot au Poulet", it: "Orecchiette One-Pot con Pollo" },
+                kcal: 678, carbs: 88, protein: 55,
+                ingredients: {
+                    en: "150g orecchiette pasta, 150g chicken breast, 1 bell pepper, 200g cherry tomatoes, 400ml broth, pinch saffron, 30g parmesan",
+                    de: "150g Orecchiette Pasta, 150g Hähnchenbrust, 1 Paprika, 200g Kirschtomaten, 400ml Brühe, Prise Safran, 30g Parmesan",
+                    fr: "150g pâtes orecchiette, 150g blanc de poulet, 1 poivron, 200g tomates cerises, 400ml bouillon, pincée de safran, 30g parmesan",
+                    it: "150g orecchiette, 150g petto di pollo, 1 peperone, 200g pomodorini, 400ml brodo, pizzico di zafferano, 30g parmigiano"
+                },
+                instructions: {
+                    en: "Sear cubed chicken, set aside. Sauté peppers, add pasta, broth, saffron and tomatoes. Cook 12 min. Add chicken back, top with parmesan.",
+                    de: "Hähnchenwürfel anbraten, beiseite stellen. Paprika anbraten, Pasta, Brühe, Safran und Tomaten hinzufügen. 12 Min. kochen. Hähnchen zurückgeben, mit Parmesan bestreuen.",
+                    fr: "Saisir le poulet en cubes, réserver. Faire revenir poivrons, ajouter pâtes, bouillon, safran et tomates. Cuire 12 min. Remettre le poulet, parsemer de parmesan.",
+                    it: "Rosolare il pollo a cubetti, mettere da parte. Soffriggere peperoni, aggiungere pasta, brodo, zafferano e pomodori. Cuocere 12 min. Aggiungere il pollo, completare con parmigiano."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Soba Noodles with Salmon", de: "Soba-Nudeln mit Lachs", fr: "Nouilles Soba au Saumon", it: "Soba con Salmone" },
+                kcal: 699, carbs: 75, protein: 47,
+                ingredients: {
+                    en: "120g soba noodles, 150g salmon fillet, 100g bok choy, 1 fennel bulb, 1 tbsp miso paste, 300ml broth, soy sauce, ginger",
+                    de: "120g Soba-Nudeln, 150g Lachsfilet, 100g Pak Choi, 1 Fenchelknolle, 1 EL Misopaste, 300ml Brühe, Sojasauce, Ingwer",
+                    fr: "120g nouilles soba, 150g filet de saumon, 100g pak choi, 1 fenouil, 1 cs pâte miso, 300ml bouillon, sauce soja, gingembre",
+                    it: "120g soba, 150g filetto di salmone, 100g pak choi, 1 finocchio, 1 cucchiaio pasta miso, 300ml brodo, salsa di soia, zenzero"
+                },
+                instructions: {
+                    en: "Cook soba noodles, drain. Sear salmon cubes. Simmer broth with miso, soy, ginger. Add sliced fennel, bok choy. Combine noodles, salmon and broth.",
+                    de: "Soba-Nudeln kochen, abgiessen. Lachswürfel anbraten. Brühe mit Miso, Soja, Ingwer köcheln. Geschnittenen Fenchel, Pak Choi hinzufügen. Nudeln, Lachs und Brühe kombinieren.",
+                    fr: "Cuire les soba, égoutter. Saisir les cubes de saumon. Faire mijoter bouillon avec miso, soja, gingembre. Ajouter fenouil émincé, pak choi. Combiner nouilles, saumon et bouillon.",
+                    it: "Cuocere le soba, scolare. Rosolare i cubetti di salmone. Far sobbollire brodo con miso, soia, zenzero. Aggiungere finocchio a fette, pak choi. Combinare soba, salmone e brodo."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Bean Burger", de: "Bohnen-Burger", fr: "Burger aux Haricots", it: "Burger di Fagioli" },
+                kcal: 748, carbs: 110, protein: 26,
+                ingredients: {
+                    en: "200g kidney beans (drained), 100g cooked sweet potato, 40g oats, 1 egg, spices (cumin, paprika, garlic), 1 burger bun, lettuce, tomato, 30g ajvar",
+                    de: "200g Kidneybohnen (abgetropft), 100g gekochte Süsskartoffel, 40g Haferflocken, 1 Ei, Gewürze (Kreuzkümmel, Paprika, Knoblauch), 1 Burgerbrötchen, Salat, Tomate, 30g Ajvar",
+                    fr: "200g haricots rouges (égouttés), 100g patate douce cuite, 40g flocons d'avoine, 1 œuf, épices (cumin, paprika, ail), 1 pain burger, salade, tomate, 30g ajvar",
+                    it: "200g fagioli rossi (scolati), 100g patata dolce cotta, 40g fiocchi d'avena, 1 uovo, spezie (cumino, paprika, aglio), 1 panino burger, lattuga, pomodoro, 30g ajvar"
+                },
+                instructions: {
+                    en: "Mash beans and sweet potato. Mix with oats, egg, spices. Form patties. Fry 4-5 min per side. Serve in bun with lettuce, tomato, ajvar.",
+                    de: "Bohnen und Süsskartoffel zerdrücken. Mit Haferflocken, Ei, Gewürzen mischen. Patties formen. 4-5 Min. pro Seite braten. Im Brötchen mit Salat, Tomate, Ajvar servieren.",
+                    fr: "Écraser haricots et patate douce. Mélanger avec flocons, œuf, épices. Former des steaks. Cuire 4-5 min par côté. Servir dans le pain avec salade, tomate, ajvar.",
+                    it: "Schiacciare fagioli e patata dolce. Mescolare con fiocchi, uovo, spezie. Formare le polpette. Friggere 4-5 min per lato. Servire nel panino con lattuga, pomodoro, ajvar."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Quinoa Flammkuchen", de: "Quinoa-Flammkuchen", fr: "Tarte Flambée au Quinoa", it: "Flammkuchen di Quinoa" },
+                kcal: 879, carbs: 63, protein: 35,
+                ingredients: {
+                    en: "150g cooked quinoa, 1 egg, 30g parmesan, 100g crème fraîche, 100g vegetables (zucchini, mushrooms), 50g bacon or smoked tofu",
+                    de: "150g gekochter Quinoa, 1 Ei, 30g Parmesan, 100g Crème fraîche, 100g Gemüse (Zucchini, Pilze), 50g Speck oder Räuchertofu",
+                    fr: "150g quinoa cuit, 1 œuf, 30g parmesan, 100g crème fraîche, 100g légumes (courgette, champignons), 50g lardons ou tofu fumé",
+                    it: "150g quinoa cotta, 1 uovo, 30g parmigiano, 100g crème fraîche, 100g verdure (zucchine, funghi), 50g pancetta o tofu affumicato"
+                },
+                instructions: {
+                    en: "Mix quinoa with egg and parmesan. Press into thin base on baking sheet. Bake 10 min at 200°C. Spread crème fraîche, top with veggies and bacon. Bake another 15 min.",
+                    de: "Quinoa mit Ei und Parmesan mischen. Dünn auf Backblech drücken. 10 Min. bei 200°C backen. Crème fraîche verteilen, mit Gemüse und Speck belegen. Weitere 15 Min. backen.",
+                    fr: "Mélanger quinoa avec œuf et parmesan. Étaler finement sur plaque. Cuire 10 min à 200°C. Étaler crème fraîche, garnir de légumes et lardons. Cuire encore 15 min.",
+                    it: "Mescolare quinoa con uovo e parmigiano. Stendere sottile su teglia. Cuocere 10 min a 200°C. Spalmare crème fraîche, guarnire con verdure e pancetta. Cuocere altri 15 min."
+                },
+                activityLevel: ["double", "extensive"]
+            },
+            {
+                name: { en: "Lentil Bastilla (Filo Pie)", de: "Linsen-Bastilla (Filoteig-Pastete)", fr: "Bastilla aux Lentilles", it: "Bastilla di Lenticchie" },
+                kcal: 506, carbs: 59, protein: 24,
+                ingredients: {
+                    en: "150g red lentils, 100g mixed vegetables, 50g corn, 50g cheese, 3 sheets filo pastry, 1 egg, cumin, coriander",
+                    de: "150g rote Linsen, 100g Mischgemüse, 50g Mais, 50g Käse, 3 Blätter Filoteig, 1 Ei, Kreuzkümmel, Koriander",
+                    fr: "150g lentilles corail, 100g légumes mélangés, 50g maïs, 50g fromage, 3 feuilles pâte filo, 1 œuf, cumin, coriandre",
+                    it: "150g lenticchie rosse, 100g verdure miste, 50g mais, 50g formaggio, 3 fogli pasta filo, 1 uovo, cumino, coriandolo"
+                },
+                instructions: {
+                    en: "Cook lentils 15 min. Sauté vegetables with spices. Mix with lentils, corn, cheese. Layer filo in baking dish, add filling, fold over. Brush with egg. Bake 200°C 25 min.",
+                    de: "Linsen 15 Min. kochen. Gemüse mit Gewürzen anbraten. Mit Linsen, Mais, Käse mischen. Filoteig in Auflaufform schichten, Füllung einfüllen, umfalten. Mit Ei bestreichen. Bei 200°C 25 Min. backen.",
+                    fr: "Cuire lentilles 15 min. Faire revenir légumes avec épices. Mélanger avec lentilles, maïs, fromage. Disposer filo dans plat, ajouter farce, replier. Badigeonner d'œuf. Cuire 200°C 25 min.",
+                    it: "Cuocere lenticchie 15 min. Soffriggere verdure con spezie. Mescolare con lenticchie, mais, formaggio. Stendere filo nella teglia, aggiungere ripieno, ripiegare. Spennellare con uovo. Cuocere 200°C 25 min."
+                },
+                activityLevel: ["rest", "easy", "double"]
+            },
+            {
+                name: { en: "Smashburger Salad (Low Carb)", de: "Smashburger-Salat (Low Carb)", fr: "Salade Smashburger (Faible en Glucides)", it: "Insalata Smashburger (Low Carb)" },
+                kcal: 759, carbs: 15, protein: 46,
+                ingredients: {
+                    en: "200g ground beef, mixed salad greens, 50g pomegranate seeds, 30g cashews, 1 tbsp olive oil, balsamic vinegar, salt, pepper",
+                    de: "200g Rinderhackfleisch, gemischte Salatblätter, 50g Granatapfelkerne, 30g Cashewnüsse, 1 EL Olivenöl, Balsamico-Essig, Salz, Pfeffer",
+                    fr: "200g bœuf haché, mélange de salades, 50g grains de grenade, 30g noix de cajou, 1 cs huile d'olive, vinaigre balsamique, sel, poivre",
+                    it: "200g carne macinata di manzo, mix insalata, 50g chicchi di melograno, 30g anacardi, 1 cucchiaio olio d'oliva, aceto balsamico, sale, pepe"
+                },
+                instructions: {
+                    en: "Form beef into thin patties. Smash flat in hot pan, cook 2 min per side until crispy. Arrange salad, top with broken patties, pomegranate, cashews. Dress with oil and vinegar.",
+                    de: "Hackfleisch zu dünnen Patties formen. In heisser Pfanne flach drücken, 2 Min. pro Seite knusprig braten. Salat anrichten, mit zerbrochenen Patties, Granatapfel, Cashews belegen. Mit Öl und Essig anmachen.",
+                    fr: "Former la viande en fines galettes. Écraser à plat dans poêle chaude, cuire 2 min par côté jusqu'à croustillant. Disposer salade, garnir de galettes brisées, grenade, cajou. Assaisonner huile et vinaigre.",
+                    it: "Formare la carne in sottili polpette. Schiacciare in padella calda, cuocere 2 min per lato fino a croccante. Disporre insalata, completare con polpette spezzate, melograno, anacardi. Condire con olio e aceto."
+                },
+                activityLevel: ["rest"]
+            }
+        ],
+        dinner: [
+            {
+                name: { en: "Sweet Potato Paneer Curry", de: "Süsskartoffel-Paneer-Curry", fr: "Curry de Patate Douce et Paneer", it: "Curry di Patata Dolce e Paneer" },
+                kcal: 1244, carbs: 110, protein: 40,
+                ingredients: {
+                    en: "200g paneer, 300g sweet potato, 150g parsnip, 200ml coconut milk, 2 tbsp curry paste, 150g rice, ginger, garlic",
+                    de: "200g Paneer, 300g Süsskartoffel, 150g Pastinake, 200ml Kokosmilch, 2 EL Currypaste, 150g Reis, Ingwer, Knoblauch",
+                    fr: "200g paneer, 300g patate douce, 150g panais, 200ml lait de coco, 2 cs pâte de curry, 150g riz, gingembre, ail",
+                    it: "200g paneer, 300g patata dolce, 150g pastinaca, 200ml latte di cocco, 2 cucchiai pasta di curry, 150g riso, zenzero, aglio"
+                },
+                instructions: {
+                    en: "Fry paneer cubes until golden, set aside. Sauté ginger, garlic, curry paste. Add cubed vegetables, coconut milk. Simmer 20 min. Add paneer. Serve with rice.",
+                    de: "Paneer-Würfel goldbraun braten, beiseite stellen. Ingwer, Knoblauch, Currypaste anbraten. Gewürfeltes Gemüse, Kokosmilch hinzufügen. 20 Min. köcheln. Paneer hinzufügen. Mit Reis servieren.",
+                    fr: "Faire dorer les cubes de paneer, réserver. Faire revenir gingembre, ail, pâte de curry. Ajouter légumes en cubes, lait de coco. Mijoter 20 min. Ajouter paneer. Servir avec riz.",
+                    it: "Friggere i cubetti di paneer fino a dorarli, mettere da parte. Soffriggere zenzero, aglio, pasta di curry. Aggiungere verdure a cubetti, latte di cocco. Sobbollire 20 min. Aggiungere paneer. Servire con riso."
+                },
+                activityLevel: ["double", "extensive"]
+            },
+            {
+                name: { en: "Noodle Soup with Tofu", de: "Nudelsuppe mit Tofu", fr: "Soupe de Nouilles au Tofu", it: "Zuppa di Noodle con Tofu" },
+                kcal: 487, carbs: 46, protein: 26,
+                ingredients: {
+                    en: "100g glass noodles, 150g smoked tofu, 100g mushrooms, 100g spinach, 500ml broth, 1 tbsp ginger, 1 stalk lemongrass, soy sauce, lime",
+                    de: "100g Glasnudeln, 150g Räuchertofu, 100g Pilze, 100g Spinat, 500ml Brühe, 1 EL Ingwer, 1 Stängel Zitronengras, Sojasauce, Limette",
+                    fr: "100g nouilles de verre, 150g tofu fumé, 100g champignons, 100g épinards, 500ml bouillon, 1 cs gingembre, 1 tige citronnelle, sauce soja, citron vert",
+                    it: "100g spaghetti di soia, 150g tofu affumicato, 100g funghi, 100g spinaci, 500ml brodo, 1 cucchiaio zenzero, 1 gambo lemongrass, salsa di soia, lime"
+                },
+                instructions: {
+                    en: "Simmer broth with ginger and lemongrass 10 min. Cook noodles separately. Fry tofu cubes. Add mushrooms, spinach to broth. Combine with noodles and tofu. Season with soy and lime.",
+                    de: "Brühe mit Ingwer und Zitronengras 10 Min. köcheln. Nudeln separat kochen. Tofuwürfel anbraten. Pilze, Spinat zur Brühe geben. Mit Nudeln und Tofu kombinieren. Mit Soja und Limette würzen.",
+                    fr: "Faire mijoter bouillon avec gingembre et citronnelle 10 min. Cuire nouilles séparément. Faire revenir cubes de tofu. Ajouter champignons, épinards au bouillon. Combiner avec nouilles et tofu. Assaisonner soja et citron vert.",
+                    it: "Far sobbollire brodo con zenzero e lemongrass 10 min. Cuocere noodle separatamente. Friggere cubetti di tofu. Aggiungere funghi, spinaci al brodo. Combinare con noodle e tofu. Condire con soia e lime."
+                },
+                activityLevel: ["rest", "easy"]
+            },
+            {
+                name: { en: "Grilled Steak with Roasted Vegetables", de: "Gegrilltes Steak mit Ofengemüse", fr: "Steak Grillé et Légumes Rôtis", it: "Bistecca alla Griglia con Verdure al Forno" },
+                kcal: 445, carbs: 20, protein: 40,
+                ingredients: {
+                    en: "180g rib-eye steak, 300g mixed root vegetables (carrots, parsnips, beets), 2 tbsp olive oil, rosemary, garlic, salt, pepper",
+                    de: "180g Rib-Eye Steak, 300g gemischtes Wurzelgemüse (Karotten, Pastinaken, Rote Bete), 2 EL Olivenöl, Rosmarin, Knoblauch, Salz, Pfeffer",
+                    fr: "180g entrecôte, 300g légumes racines (carottes, panais, betteraves), 2 cs huile d'olive, romarin, ail, sel, poivre",
+                    it: "180g bistecca rib-eye, 300g verdure di radice (carote, pastinache, barbabietole), 2 cucchiai olio d'oliva, rosmarino, aglio, sale, pepe"
+                },
+                instructions: {
+                    en: "Cut vegetables into chunks, toss with oil and herbs. Roast at 220°C for 30 min. Season steak, grill 3-4 min per side for medium-rare. Rest 5 min before slicing. Serve together.",
+                    de: "Gemüse in Stücke schneiden, mit Öl und Kräutern mischen. Bei 220°C 30 Min. rösten. Steak würzen, 3-4 Min. pro Seite grillen für medium-rare. 5 Min. ruhen lassen, dann aufschneiden. Zusammen servieren.",
+                    fr: "Couper légumes en morceaux, mélanger avec huile et herbes. Rôtir à 220°C 30 min. Assaisonner le steak, griller 3-4 min par côté pour saignant. Laisser reposer 5 min avant de trancher. Servir ensemble.",
+                    it: "Tagliare verdure a pezzi, mescolare con olio ed erbe. Arrostire a 220°C per 30 min. Condire la bistecca, grigliare 3-4 min per lato per cottura media. Far riposare 5 min prima di affettare. Servire insieme."
+                },
+                activityLevel: ["rest", "easy"]
+            },
+            {
+                name: { en: "Chickpea Pasta", de: "Kichererbsen-Pasta", fr: "Pâtes aux Pois Chiches", it: "Pasta con Ceci" },
+                kcal: 438, carbs: 50, protein: 17,
+                ingredients: {
+                    en: "120g pasta, 150g chickpeas (drained), 200g canned tomatoes, 30g dried porcini mushrooms, 2 dates (chopped), smoked paprika, olive oil",
+                    de: "120g Pasta, 150g Kichererbsen (abgetropft), 200g Dosentomaten, 30g getrocknete Steinpilze, 2 Datteln (gehackt), Rauchpaprika, Olivenöl",
+                    fr: "120g pâtes, 150g pois chiches (égouttés), 200g tomates en conserve, 30g cèpes séchés, 2 dattes (hachées), paprika fumé, huile d'olive",
+                    it: "120g pasta, 150g ceci (scolati), 200g pomodori in scatola, 30g porcini secchi, 2 datteri (tritati), paprika affumicata, olio d'oliva"
+                },
+                instructions: {
+                    en: "Soak porcini in warm water 15 min. Cook pasta. Sauté mushrooms, add tomatoes, chickpeas, dates, paprika. Simmer 10 min. Toss with pasta and drizzle with oil.",
+                    de: "Steinpilze 15 Min. in warmem Wasser einweichen. Pasta kochen. Pilze anbraten, Tomaten, Kichererbsen, Datteln, Paprika hinzufügen. 10 Min. köcheln. Mit Pasta vermischen und mit Öl beträufeln.",
+                    fr: "Faire tremper cèpes dans eau tiède 15 min. Cuire pâtes. Faire revenir champignons, ajouter tomates, pois chiches, dattes, paprika. Mijoter 10 min. Mélanger avec pâtes et arroser d'huile.",
+                    it: "Ammollare porcini in acqua tiepida 15 min. Cuocere pasta. Soffriggere funghi, aggiungere pomodori, ceci, datteri, paprika. Sobbollire 10 min. Mescolare con pasta e condire con olio."
+                },
+                activityLevel: ["rest", "easy", "double"]
+            },
+            {
+                name: { en: "Mashed Potatoes with Onsen Egg", de: "Kartoffelstampf mit Onsen-Ei", fr: "Purée de Pommes de Terre et Œuf Onsen", it: "Purè di Patate con Uovo Onsen" },
+                kcal: 771, carbs: 57, protein: 29,
+                ingredients: {
+                    en: "400g potatoes, 100g peas, 50g butter, 100ml milk, 2 eggs, 30g smoked almonds, chives, nutmeg",
+                    de: "400g Kartoffeln, 100g Erbsen, 50g Butter, 100ml Milch, 2 Eier, 30g geräucherte Mandeln, Schnittlauch, Muskatnuss",
+                    fr: "400g pommes de terre, 100g petits pois, 50g beurre, 100ml lait, 2 œufs, 30g amandes fumées, ciboulette, noix de muscade",
+                    it: "400g patate, 100g piselli, 50g burro, 100ml latte, 2 uova, 30g mandorle affumicate, erba cipollina, noce moscata"
+                },
+                instructions: {
+                    en: "Boil potatoes until tender. Mash with butter, milk, nutmeg. Fold in peas and chives. For onsen egg: cook eggs in 63°C water for 45 min. Serve mash topped with egg and almonds.",
+                    de: "Kartoffeln weich kochen. Mit Butter, Milch, Muskatnuss stampfen. Erbsen und Schnittlauch unterheben. Für Onsen-Ei: Eier 45 Min. in 63°C Wasser garen. Stampf mit Ei und Mandeln servieren.",
+                    fr: "Cuire pommes de terre. Écraser avec beurre, lait, muscade. Incorporer petits pois et ciboulette. Pour œuf onsen: cuire œufs dans eau à 63°C 45 min. Servir purée garnie d'œuf et amandes.",
+                    it: "Bollire patate fino a tenerezza. Schiacciare con burro, latte, noce moscata. Incorporare piselli ed erba cipollina. Per uovo onsen: cuocere uova in acqua a 63°C per 45 min. Servire purè con uovo e mandorle."
+                },
+                activityLevel: ["easy", "double"]
+            },
+            {
+                name: { en: "Baked Cod with Almond Crust", de: "Gebackener Kabeljau mit Mandelkruste", fr: "Cabillaud en Croûte d'Amandes", it: "Merluzzo al Forno con Crosta di Mandorle" },
+                kcal: 458, carbs: 12, protein: 43,
+                ingredients: {
+                    en: "180g cod fillet, 40g almond flour, 20g breadcrumbs, fresh herbs (parsley, dill), 1 garlic clove, 200g steamed vegetables, lemon",
+                    de: "180g Kabeljaufilet, 40g Mandelmehl, 20g Semmelbrösel, frische Kräuter (Petersilie, Dill), 1 Knoblauchzehe, 200g gedämpftes Gemüse, Zitrone",
+                    fr: "180g filet de cabillaud, 40g farine d'amandes, 20g chapelure, herbes fraîches (persil, aneth), 1 gousse d'ail, 200g légumes vapeur, citron",
+                    it: "180g filetto di merluzzo, 40g farina di mandorle, 20g pangrattato, erbe fresche (prezzemolo, aneto), 1 spicchio d'aglio, 200g verdure al vapore, limone"
+                },
+                instructions: {
+                    en: "Mix almond flour, breadcrumbs, chopped herbs, minced garlic. Press onto cod fillet. Bake at 220°C for 10-15 min until golden. Serve with steamed vegetables and lemon.",
+                    de: "Mandelmehl, Semmelbrösel, gehackte Kräuter, gehackten Knoblauch mischen. Auf Kabeljaufilet drücken. Bei 220°C 10-15 Min. goldbraun backen. Mit gedämpftem Gemüse und Zitrone servieren.",
+                    fr: "Mélanger farine d'amandes, chapelure, herbes hachées, ail émincé. Presser sur le filet de cabillaud. Cuire à 220°C 10-15 min jusqu'à doré. Servir avec légumes vapeur et citron.",
+                    it: "Mescolare farina di mandorle, pangrattato, erbe tritate, aglio tritato. Premere sul filetto di merluzzo. Cuocere a 220°C per 10-15 min fino a doratura. Servire con verdure al vapore e limone."
+                },
+                activityLevel: ["rest", "easy"]
+            }
+        ],
+        snacks: [
+            {
+                name: { en: "Oat-Peanut-Choco Bars", de: "Hafer-Erdnuss-Schoko-Riegel", fr: "Barres Avoine-Cacahuète-Chocolat", it: "Barrette Avena-Arachidi-Cioccolato" },
+                kcal: 289, carbs: 31, protein: 8,
+                ingredients: {
+                    en: "100g dates, 60g peanut butter, 80g oats, 30g dark chocolate, 20g peanuts",
+                    de: "100g Datteln, 60g Erdnussbutter, 80g Haferflocken, 30g Zartbitterschokolade, 20g Erdnüsse",
+                    fr: "100g dattes, 60g beurre de cacahuète, 80g flocons d'avoine, 30g chocolat noir, 20g cacahuètes",
+                    it: "100g datteri, 60g burro di arachidi, 80g fiocchi d'avena, 30g cioccolato fondente, 20g arachidi"
+                },
+                instructions: {
+                    en: "Blend dates until paste. Mix with peanut butter and oats. Press into pan. Melt chocolate, spread on top, sprinkle peanuts. Refrigerate 2h, cut into bars. Makes 6 bars.",
+                    de: "Datteln zu Paste pürieren. Mit Erdnussbutter und Haferflocken mischen. In Form drücken. Schokolade schmelzen, darauf verteilen, Erdnüsse bestreuen. 2 Std. kühlen, in Riegel schneiden. Ergibt 6 Riegel.",
+                    fr: "Mixer les dattes en pâte. Mélanger avec beurre de cacahuète et flocons. Presser dans moule. Faire fondre chocolat, étaler dessus, parsemer de cacahuètes. Réfrigérer 2h, couper en barres. Donne 6 barres.",
+                    it: "Frullare datteri fino a crema. Mescolare con burro di arachidi e fiocchi. Premere nello stampo. Sciogliere cioccolato, spalmare sopra, cospargere di arachidi. Refrigerare 2h, tagliare a barrette. 6 barrette."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Rice Bars with Tofu & Apricots", de: "Reis-Riegel mit Tofu & Aprikosen", fr: "Barres de Riz au Tofu et Abricots", it: "Barrette di Riso con Tofu e Albicocche" },
+                kcal: 196, carbs: 28, protein: 6,
+                ingredients: {
+                    en: "150g jasmine rice (cooked), 100g smoked tofu, 50g dried apricots (chopped), 1 tbsp soy sauce, 1 tbsp sesame oil",
+                    de: "150g Jasminreis (gekocht), 100g Räuchertofu, 50g getrocknete Aprikosen (gehackt), 1 EL Sojasauce, 1 EL Sesamöl",
+                    fr: "150g riz jasmin (cuit), 100g tofu fumé, 50g abricots secs (hachés), 1 cs sauce soja, 1 cs huile de sésame",
+                    it: "150g riso jasmine (cotto), 100g tofu affumicato, 50g albicocche secche (tritate), 1 cucchiaio salsa di soia, 1 cucchiaio olio di sesamo"
+                },
+                instructions: {
+                    en: "Grate or crumble tofu, fry until crispy. Mix with warm rice, apricots, soy sauce, sesame oil. Press into molds or shape into bars. Chill until firm. Makes 4 bars.",
+                    de: "Tofu reiben oder zerkrümeln, knusprig braten. Mit warmem Reis, Aprikosen, Sojasauce, Sesamöl mischen. In Formen pressen oder zu Riegeln formen. Kühlen bis fest. Ergibt 4 Riegel.",
+                    fr: "Râper ou émietter le tofu, faire frire jusqu'à croustillant. Mélanger avec riz chaud, abricots, sauce soja, huile de sésame. Presser dans moules ou former en barres. Réfrigérer. Donne 4 barres.",
+                    it: "Grattugiare o sbriciolare tofu, friggere fino a croccante. Mescolare con riso caldo, albicocche, salsa di soia, olio di sesamo. Premere in stampi o formare barrette. Refrigerare. 4 barrette."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Chia Pudding with Fruit", de: "Chia-Pudding mit Obst", fr: "Pudding de Chia aux Fruits", it: "Budino di Chia con Frutta" },
+                kcal: 261, carbs: 42, protein: 7,
+                ingredients: {
+                    en: "30g chia seeds, 200ml oat milk, ½ banana, 100g seasonal fruit, 1 tbsp maple syrup",
+                    de: "30g Chiasamen, 200ml Hafermilch, ½ Banane, 100g Saisonobst, 1 EL Ahornsirup",
+                    fr: "30g graines de chia, 200ml lait d'avoine, ½ banane, 100g fruits de saison, 1 cs sirop d'érable",
+                    it: "30g semi di chia, 200ml latte d'avena, ½ banana, 100g frutta di stagione, 1 cucchiaio sciroppo d'acero"
+                },
+                instructions: {
+                    en: "Blend oat milk with banana. Stir in chia seeds. Refrigerate overnight. Cook fruit with maple syrup 5 min for compote. Top pudding with fruit compote.",
+                    de: "Hafermilch mit Banane pürieren. Chiasamen einrühren. Über Nacht kühlen. Obst mit Ahornsirup 5 Min. zu Kompott kochen. Pudding mit Obstkompott servieren.",
+                    fr: "Mixer lait d'avoine avec banane. Incorporer graines de chia. Réfrigérer une nuit. Cuire fruits avec sirop d'érable 5 min pour compote. Garnir pudding de compote.",
+                    it: "Frullare latte d'avena con banana. Aggiungere semi di chia. Refrigerare una notte. Cuocere frutta con sciroppo d'acero 5 min per composta. Completare budino con composta."
+                },
+                activityLevel: ["rest", "easy", "double"]
+            },
+            {
+                name: { en: "Spiced Nut-Seed Mix", de: "Gewürzte Nuss-Samen-Mischung", fr: "Mélange de Noix et Graines Épicé", it: "Mix di Noci e Semi Speziato" },
+                kcal: 165, carbs: 5, protein: 6,
+                ingredients: {
+                    en: "Per 25g portion: mixed nuts (almonds, cashews, walnuts), pumpkin seeds, sunflower seeds, 1 egg white, paprika, cumin, salt",
+                    de: "Pro 25g Portion: gemischte Nüsse (Mandeln, Cashews, Walnüsse), Kürbiskerne, Sonnenblumenkerne, 1 Eiweiß, Paprika, Kreuzkümmel, Salz",
+                    fr: "Pour 25g: noix mélangées (amandes, cajou, noix), graines de courge, tournesol, 1 blanc d'œuf, paprika, cumin, sel",
+                    it: "Per 25g: noci miste (mandorle, anacardi, noci), semi di zucca, girasole, 1 albume, paprika, cumino, sale"
+                },
+                instructions: {
+                    en: "Whisk egg white with spices. Toss 200g mixed nuts and seeds in coating. Spread on baking sheet. Roast at 150°C for 20-25 min, stirring halfway. Cool completely. Store in airtight container.",
+                    de: "Eiweiß mit Gewürzen verquirlen. 200g Nüsse und Samen darin wenden. Auf Backblech verteilen. Bei 150°C 20-25 Min. rösten, zwischendurch wenden. Vollständig abkühlen lassen. Luftdicht aufbewahren.",
+                    fr: "Fouetter blanc d'œuf avec épices. Enrober 200g noix et graines. Étaler sur plaque. Rôtir à 150°C 20-25 min, remuer à mi-cuisson. Laisser refroidir. Conserver hermétiquement.",
+                    it: "Sbattere albume con spezie. Mescolare 200g noci e semi nella copertura. Stendere su teglia. Tostare a 150°C 20-25 min, mescolare a metà. Far raffreddare completamente. Conservare in contenitore ermetico."
+                },
+                activityLevel: ["rest", "easy", "double"]
+            },
+            {
+                name: { en: "Dried Fruit Energy Coins", de: "Trockenfrüchte-Energietaler", fr: "Palets Énergétiques aux Fruits Secs", it: "Monete Energetiche alla Frutta Secca" },
+                kcal: 243, carbs: 29, protein: 5,
+                ingredients: {
+                    en: "80g dates, 40g cranberries, 30g freeze-dried berries, 40g mixed nuts, 40g oats, rice wafer rounds",
+                    de: "80g Datteln, 40g Cranberries, 30g gefriergetrocknete Beeren, 40g gemischte Nüsse, 40g Haferflocken, Reiswaffeln",
+                    fr: "80g dattes, 40g canneberges, 30g fruits rouges lyophilisés, 40g noix mélangées, 40g flocons d'avoine, galettes de riz",
+                    it: "80g datteri, 40g mirtilli rossi, 30g frutti di bosco liofilizzati, 40g noci miste, 40g fiocchi d'avena, cialde di riso"
+                },
+                instructions: {
+                    en: "Blend dates, cranberries, nuts, oats into thick paste. Press onto rice wafer rounds. Top with freeze-dried berries. Refrigerate 1h. Makes 8 coins.",
+                    de: "Datteln, Cranberries, Nüsse, Haferflocken zu dicker Paste mixen. Auf Reiswaffeln drücken. Mit gefriergetrockneten Beeren belegen. 1 Std. kühlen. Ergibt 8 Taler.",
+                    fr: "Mixer dattes, canneberges, noix, flocons en pâte épaisse. Presser sur galettes de riz. Garnir de fruits lyophilisés. Réfrigérer 1h. Donne 8 palets.",
+                    it: "Frullare datteri, mirtilli rossi, noci, fiocchi in pasta densa. Premere su cialde di riso. Completare con frutti liofilizzati. Refrigerare 1h. 8 monete."
+                },
+                activityLevel: ["double", "extensive"]
+            }
+        ],
+        preTraining: [
+            {
+                name: { en: "Banana with Honey Toast", de: "Banane mit Honig-Toast", fr: "Banane avec Toast au Miel", it: "Banana con Toast al Miele" },
+                kcal: 280, carbs: 55, protein: 6,
+                ingredients: {
+                    en: "1 ripe banana, 1 slice white bread, 1 tbsp honey",
+                    de: "1 reife Banane, 1 Scheibe Weißbrot, 1 EL Honig",
+                    fr: "1 banane mûre, 1 tranche pain blanc, 1 cs miel",
+                    it: "1 banana matura, 1 fetta pane bianco, 1 cucchiaio miele"
+                },
+                instructions: {
+                    en: "Toast bread. Spread with honey. Eat with banana. Quick, easily digestible pre-workout energy.",
+                    de: "Brot toasten. Mit Honig bestreichen. Mit Banane essen. Schnelle, leicht verdauliche Energie vor dem Training.",
+                    fr: "Toaster le pain. Tartiner de miel. Manger avec banane. Énergie rapide et facile à digérer avant l'effort.",
+                    it: "Tostare il pane. Spalmare con miele. Mangiare con banana. Energia rapida e facilmente digeribile prima dell'allenamento."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Rice Cake with Jam", de: "Reiswaffel mit Marmelade", fr: "Galette de Riz à la Confiture", it: "Galletta di Riso con Marmellata" },
+                kcal: 150, carbs: 32, protein: 2,
+                ingredients: {
+                    en: "2 rice cakes, 2 tbsp jam or honey",
+                    de: "2 Reiswaffeln, 2 EL Marmelade oder Honig",
+                    fr: "2 galettes de riz, 2 cs confiture ou miel",
+                    it: "2 gallette di riso, 2 cucchiai marmellata o miele"
+                },
+                instructions: {
+                    en: "Spread jam on rice cakes. Easy to digest, quick carbs for immediate energy.",
+                    de: "Marmelade auf Reiswaffeln streichen. Leicht verdaulich, schnelle Kohlenhydrate für sofortige Energie.",
+                    fr: "Tartiner confiture sur galettes. Facile à digérer, glucides rapides pour énergie immédiate.",
+                    it: "Spalmare marmellata su gallette. Facile da digerire, carboidrati rapidi per energia immediata."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            }
+        ],
+        postTraining: [
+            {
+                name: { en: "White Rice with Chicken", de: "Weißer Reis mit Hähnchen", fr: "Riz Blanc avec Poulet", it: "Riso Bianco con Pollo" },
+                kcal: 450, carbs: 55, protein: 35,
+                ingredients: {
+                    en: "150g white rice (cooked), 120g chicken breast, light soy sauce, low-fat cooking spray",
+                    de: "150g weißer Reis (gekocht), 120g Hähnchenbrust, helle Sojasauce, fettarmes Kochspray",
+                    fr: "150g riz blanc (cuit), 120g blanc de poulet, sauce soja légère, spray de cuisson allégé",
+                    it: "150g riso bianco (cotto), 120g petto di pollo, salsa di soia leggera, spray da cucina magro"
+                },
+                instructions: {
+                    en: "Cook rice. Grill or pan-fry chicken with minimal fat. Slice and serve over rice with soy sauce. Low-fat for fast absorption.",
+                    de: "Reis kochen. Hähnchen mit wenig Fett grillen oder braten. Aufschneiden und auf Reis mit Sojasauce servieren. Fettarm für schnelle Aufnahme.",
+                    fr: "Cuire riz. Griller ou poêler poulet avec minimum de gras. Trancher et servir sur riz avec sauce soja. Faible en gras pour absorption rapide.",
+                    it: "Cuocere riso. Grigliare o saltare pollo con minimo grasso. Affettare e servire su riso con salsa di soia. Basso contenuto di grassi per assorbimento rapido."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Pasta with Tomato Sauce", de: "Pasta mit Tomatensauce", fr: "Pâtes à la Sauce Tomate", it: "Pasta al Pomodoro" },
+                kcal: 420, carbs: 70, protein: 15,
+                ingredients: {
+                    en: "150g white pasta, 200g tomato passata, 30g parmesan, basil, garlic",
+                    de: "150g weiße Pasta, 200g Tomatenpassata, 30g Parmesan, Basilikum, Knoblauch",
+                    fr: "150g pâtes blanches, 200g coulis de tomates, 30g parmesan, basilic, ail",
+                    it: "150g pasta bianca, 200g passata di pomodoro, 30g parmigiano, basilico, aglio"
+                },
+                instructions: {
+                    en: "Cook pasta. Heat passata with garlic. Toss pasta with sauce. Top with parmesan and basil. Quick carbs for glycogen replenishment.",
+                    de: "Pasta kochen. Passata mit Knoblauch erhitzen. Pasta mit Sauce schwenken. Mit Parmesan und Basilikum bestreuen. Schnelle Kohlenhydrate zur Glykogen-Auffüllung.",
+                    fr: "Cuire pâtes. Chauffer coulis avec ail. Mélanger pâtes avec sauce. Garnir de parmesan et basilic. Glucides rapides pour reconstituer le glycogène.",
+                    it: "Cuocere pasta. Scaldare passata con aglio. Mescolare pasta con sugo. Completare con parmigiano e basilico. Carboidrati rapidi per ricostituire il glicogeno."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            },
+            {
+                name: { en: "Recovery Smoothie", de: "Erholungs-Smoothie", fr: "Smoothie de Récupération", it: "Frullato di Recupero" },
+                kcal: 380, carbs: 50, protein: 25,
+                ingredients: {
+                    en: "1 banana, 200ml milk, 30g protein powder or 150g quark, 1 tbsp honey, 30g oats",
+                    de: "1 Banane, 200ml Milch, 30g Proteinpulver oder 150g Quark, 1 EL Honig, 30g Haferflocken",
+                    fr: "1 banane, 200ml lait, 30g protéines en poudre ou 150g fromage blanc, 1 cs miel, 30g flocons d'avoine",
+                    it: "1 banana, 200ml latte, 30g proteine in polvere o 150g quark, 1 cucchiaio miele, 30g fiocchi d'avena"
+                },
+                instructions: {
+                    en: "Blend all ingredients until smooth. Drink within 45 min post-training. Optimal carb:protein ratio for recovery.",
+                    de: "Alle Zutaten glatt pürieren. Innerhalb von 45 Min. nach dem Training trinken. Optimales Kohlenhydrat-Protein-Verhältnis für die Erholung.",
+                    fr: "Mixer tous les ingrédients. Boire dans les 45 min après l'entraînement. Ratio glucides:protéines optimal pour la récupération.",
+                    it: "Frullare tutti gli ingredienti. Bere entro 45 min post-allenamento. Rapporto carboidrati:proteine ottimale per il recupero."
+                },
+                activityLevel: ["easy", "double", "extensive"]
+            }
+        ]
+    };
+
+    // Modular building blocks
+    const modularBlocks = {
+        carbs: {
+            en: ["White/brown rice (120g = 45g carbs)", "Pasta (120g = 45g carbs)", "Potato wedges (550g = 66g carbs)", "Quinoa (120g = 46g carbs)", "Quark gnocchi (47g carbs)", "Whole grain bread"],
+            de: ["Weißer/brauner Reis (120g = 45g KH)", "Pasta (120g = 45g KH)", "Kartoffelecken (550g = 66g KH)", "Quinoa (120g = 46g KH)", "Quark-Gnocchi (47g KH)", "Vollkornbrot"],
+            fr: ["Riz blanc/complet (120g = 45g glucides)", "Pâtes (120g = 45g glucides)", "Potatoes au four (550g = 66g glucides)", "Quinoa (120g = 46g glucides)", "Gnocchi au fromage blanc (47g glucides)", "Pain complet"],
+            it: ["Riso bianco/integrale (120g = 45g carb)", "Pasta (120g = 45g carb)", "Patate al forno (550g = 66g carb)", "Quinoa (120g = 46g carb)", "Gnocchi di quark (47g carb)", "Pane integrale"]
+        },
+        protein: {
+            en: ["Chicken breast (150g = 43g protein)", "Beef steak (180g = 34g protein)", "Salmon fillet (150g = 35g protein)", "Cod fillet (180g = 43g protein)", "Tofu glazed (200g = 15g protein)", "Eggs (4 = 24g protein)", "Shrimp (200g = 22g protein)"],
+            de: ["Hähnchenbrust (150g = 43g Protein)", "Rindersteak (180g = 34g Protein)", "Lachsfilet (150g = 35g Protein)", "Kabeljaufilet (180g = 43g Protein)", "Glasierter Tofu (200g = 15g Protein)", "Eier (4 = 24g Protein)", "Garnelen (200g = 22g Protein)"],
+            fr: ["Blanc de poulet (150g = 43g protéines)", "Steak de bœuf (180g = 34g protéines)", "Filet de saumon (150g = 35g protéines)", "Filet de cabillaud (180g = 43g protéines)", "Tofu glacé (200g = 15g protéines)", "Œufs (4 = 24g protéines)", "Crevettes (200g = 22g protéines)"],
+            it: ["Petto di pollo (150g = 43g proteine)", "Bistecca di manzo (180g = 34g proteine)", "Filetto di salmone (150g = 35g proteine)", "Filetto di merluzzo (180g = 43g proteine)", "Tofu glassato (200g = 15g proteine)", "Uova (4 = 24g proteine)", "Gamberi (200g = 22g proteine)"]
+        },
+        veggies: {
+            en: ["Steamed vegetables (200g)", "Stir-fried vegetables (200g)", "Roasted root vegetables (300g)", "Mixed salad greens", "Braised vegetables (200g)"],
+            de: ["Gedämpftes Gemüse (200g)", "Gebratenes Gemüse (200g)", "Ofengemüse (300g)", "Gemischter Salat", "Geschmortes Gemüse (200g)"],
+            fr: ["Légumes vapeur (200g)", "Légumes sautés (200g)", "Légumes rôtis (300g)", "Salade verte mixte", "Légumes braisés (200g)"],
+            it: ["Verdure al vapore (200g)", "Verdure saltate (200g)", "Verdure arrosto (300g)", "Insalata mista", "Verdure brasate (200g)"]
+        },
+        sauces: {
+            en: ["Peanut sauce (309 kcal)", "Herb cream sauce (181 kcal)", "Basil-cashew pesto (260 kcal)", "Balsamic sauce (135 kcal)", "Wasabi sauce (137 kcal)", "Ginger-miso (147 kcal)"],
+            de: ["Erdnusssauce (309 kcal)", "Kräuter-Sahne-Sauce (181 kcal)", "Basilikum-Cashew-Pesto (260 kcal)", "Balsamico-Sauce (135 kcal)", "Wasabi-Sauce (137 kcal)", "Ingwer-Miso (147 kcal)"],
+            fr: ["Sauce cacahuète (309 kcal)", "Sauce crème aux herbes (181 kcal)", "Pesto basilic-cajou (260 kcal)", "Sauce balsamique (135 kcal)", "Sauce wasabi (137 kcal)", "Gingembre-miso (147 kcal)"],
+            it: ["Salsa di arachidi (309 kcal)", "Salsa panna ed erbe (181 kcal)", "Pesto basilico-anacardi (260 kcal)", "Salsa balsamica (135 kcal)", "Salsa wasabi (137 kcal)", "Zenzero-miso (147 kcal)"]
+        }
+    };
+
+    // Activity configurations
+    const activityConfig = {
+        rest: { carbsPerKg: 4, proteinPerKg: 1.6, meals: 3, snacks: 0, showPreTraining: false, showPostTraining: false },
+        easy: { carbsPerKg: 5.5, proteinPerKg: 1.7, meals: 3, snacks: 1, showPreTraining: true, showPostTraining: true },
+        double: { carbsPerKg: 7.5, proteinPerKg: 1.7, meals: 3, snacks: 2, showPreTraining: true, showPostTraining: true },
+        extensive: { carbsPerKg: 9, proteinPerKg: 1.8, meals: 3, snacks: 2, showPreTraining: true, showPostTraining: true }
+    };
+
+    let currentLang = 'en';
+    let currentActivity = null;
+
+    // ===========================================
+    // FUNCTIONS
+    // ===========================================
+    
+    function setLanguage(lang) {
+        currentLang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (translations[lang][key]) {
+                el.textContent = translations[lang][key];
+            }
+        });
+        
+        // Update language button styles
+        ['en', 'de', 'fr', 'it'].forEach(l => {
+            document.getElementById(`lang-${l}`).classList.toggle('btn-primary', l === lang);
+            document.getElementById(`lang-${l}`).classList.toggle('btn-outline', l !== lang);
+        });
+        
+        if (currentActivity) {
+            updateMeals();
+        }
+        updateModularTable();
+    }
+
+    function selectActivity(level) {
+        currentActivity = level;
+        
+        // Update button styles
+        ['rest', 'easy', 'double', 'extensive'].forEach(l => {
+            const btn = document.getElementById(`btn-${l}`);
+            btn.classList.toggle('active', l === level);
+            btn.classList.toggle('btn-primary', l === level);
+            btn.classList.toggle('btn-outline', l !== level);
+        });
+        
+        updateMeals();
+    }
+
+    function updateMeals() {
+        if (!currentActivity) return;
+        
+        const weight = parseFloat(document.getElementById('bodyWeight').value) || 70;
+        const config = activityConfig[currentActivity];
+        const t = translations[currentLang];
+        
+        // Calculate daily targets
+        const totalCarbs = Math.round(config.carbsPerKg * weight);
+        const totalProtein = Math.round(config.proteinPerKg * weight);
+        
+        // Update nutrition summary
+        document.getElementById('nutritionSummary').style.display = 'block';
+        document.getElementById('carbsTarget').textContent = `${config.carbsPerKg} ${t.perKg}`;
+        document.getElementById('carbsGrams').textContent = `≈ ${totalCarbs} ${t.grams}`;
+        document.getElementById('proteinTarget').textContent = `${config.proteinPerKg} ${t.perKg}`;
+        document.getElementById('proteinGrams').textContent = `≈ ${totalProtein} ${t.grams}`;
+        document.getElementById('mealsCount').textContent = config.meals;
+        document.getElementById('mealsDesc').textContent = `${t.mainMeals} ${config.snacks > 0 ? `${t.plusSnacks}` : ''}`;
+        
+        // Show meal plans
+        document.getElementById('mealPlans').style.display = 'block';
+        document.getElementById('baukastenInfo').style.display = 'block';
+        
+        // Calculate portion multiplier based on activity
+        const portionMultiplier = { rest: 0.8, easy: 1, double: 1.2, extensive: 1.5 };
+        const multiplier = portionMultiplier[currentActivity];
+        
+        // Render meals
+        renderMealSection('breakfastMeals', 'breakfast', multiplier);
+        renderMealSection('lunchMeals', 'lunch', multiplier);
+        renderMealSection('dinnerMeals', 'dinner', multiplier);
+        renderMealSection('snacksMeals', 'snacks', multiplier);
+        
+        // Pre/Post training sections
+        document.getElementById('preTrainingSection').style.display = config.showPreTraining ? 'block' : 'none';
+        document.getElementById('postTrainingSection').style.display = config.showPostTraining ? 'block' : 'none';
+        
+        if (config.showPreTraining) {
+            renderMealSection('preTrainingMeals', 'preTraining', 1);
+        }
+        if (config.showPostTraining) {
+            renderMealSection('postTrainingMeals', 'postTraining', multiplier);
+            document.getElementById('postTrainingPortion').textContent = 
+                `${Math.round(1.2 * weight)}g ${t.carbsShort} + ${Math.round(0.3 * weight)}g ${t.proteinShort}`;
+        }
+        
+        // Update portion badges
+        document.getElementById('breakfastPortion').textContent = `×${multiplier.toFixed(1)}`;
+        document.getElementById('lunchPortion').textContent = `×${multiplier.toFixed(1)}`;
+        document.getElementById('dinnerPortion').textContent = `×${multiplier.toFixed(1)}`;
+    }
+
+    function renderMealSection(containerId, mealType, multiplier) {
+        const container = document.getElementById(containerId);
+        const t = translations[currentLang];
+        const relevantMeals = meals[mealType].filter(m => m.activityLevel.includes(currentActivity));
+        
+        container.innerHTML = relevantMeals.map(meal => `
+            <div class="meal-card card bg-base-200 shadow-md">
+                <div class="card-body p-4">
+                    <h3 class="card-title text-lg">${meal.name[currentLang]}</h3>
+                    <div class="flex gap-2 flex-wrap mb-2">
+                        <span class="badge badge-primary">${Math.round(meal.kcal * multiplier)} ${t.kcal}</span>
+                        <span class="badge badge-secondary">${Math.round(meal.carbs * multiplier)}g ${t.carbsShort}</span>
+                        <span class="badge badge-accent">${Math.round(meal.protein * multiplier)}g ${t.proteinShort}</span>
+                    </div>
+                    <div class="collapse collapse-arrow bg-base-100 rounded-box">
+                        <input type="checkbox" />
+                        <div class="collapse-title font-medium text-sm">${t.ingredients}</div>
+                        <div class="collapse-content text-sm">
+                            <p>${meal.ingredients[currentLang]}</p>
+                            ${multiplier !== 1 ? `<p class="mt-2 text-warning font-semibold">${t.portionSize}: ×${multiplier.toFixed(1)}</p>` : ''}
+                        </div>
+                    </div>
+                    <div class="collapse collapse-arrow bg-base-100 rounded-box mt-2">
+                        <input type="checkbox" />
+                        <div class="collapse-title font-medium text-sm">${t.instructions}</div>
+                        <div class="collapse-content text-sm">
+                            <p>${meal.instructions[currentLang]}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function updateModularTable() {
+        const tbody = document.getElementById('modularTable');
+        const maxRows = Math.max(
+            modularBlocks.carbs[currentLang].length,
+            modularBlocks.protein[currentLang].length,
+            modularBlocks.veggies[currentLang].length,
+            modularBlocks.sauces[currentLang].length
+        );
+        
+        let html = '';
+        for (let i = 0; i < maxRows; i++) {
+            html += `<tr>
+                <td>${modularBlocks.carbs[currentLang][i] || ''}</td>
+                <td>${modularBlocks.protein[currentLang][i] || ''}</td>
+                <td>${modularBlocks.veggies[currentLang][i] || ''}</td>
+                <td>${modularBlocks.sauces[currentLang][i] || ''}</td>
+            </tr>`;
+        }
+        tbody.innerHTML = html;
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+        setLanguage('en');
+    });
+    </script>
+</body>
+</html>
